@@ -29,6 +29,7 @@ from stage5_multiagent_report import render_tab_stage5
 
 from alpha_tandem_dosimetry import render_tab_alpha_tandem
 from auto_voi_segmenter import render_tab_auto_voi
+from neuro_srs_hybrid_dosimetry import render_tab_neuro_srs_hybrid
 from dicom_vsv_dosimetry import ClinicalDicomDosimetry
 from vsv_kernel_manager import VSVKernelManager
 from stage3_streamlit_ui import (
@@ -530,7 +531,7 @@ def main() -> None:
     init_session_state()
     render_sidebar_summary()
 
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(
     [
         "1️⃣ Prediksi Cepat ML (Tahap 1–2)",
         "2️⃣ Dosimetri Voxel 3D & DICOM (Tahap 3)",
@@ -538,9 +539,9 @@ def main() -> None:
         "4️⃣ Multi-Agent & Laporan MTB (Tahap 5)",
         "5️⃣ Terapi Alfa & Tandem RLT",
         "6️⃣ Zero-Click Auto-VOI",
+        "7️⃣ Neuro-Oncology & SRS Hybrid",
     ]
 )
-        )
     
     with tab1:
         render_tab_stage12()
@@ -553,7 +554,9 @@ def main() -> None:
     with tab5:
         render_tab_alpha_tandem()
     with tab6:
-    render_tab_auto_voi()
+        render_tab_auto_voi()
+    with tab7:
+        render_tab_neuro_srs_hybrid()
 
 
 if __name__ == "__main__":
