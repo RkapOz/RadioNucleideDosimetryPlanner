@@ -1,5 +1,5 @@
 """
-Radionuclide Dose Planner (v1.5) — Interactive Clinical Decision Support App
+Radionuclide Dose Planner (v1.6) — Interactive Clinical Decision Support App
 100% Compliant with MIRD Pamphlet 20 & 21, ICRP 89/107/110/133, and RADAR/EANM Standards
 
 Architecture:
@@ -27,6 +27,7 @@ from plotly.subplots import make_subplots
 from scipy.optimize import minimize
 from stage5_multiagent_report import render_tab_stage5
 
+from alpha_tandem_dosimetry import render_tab_alpha_tandem
 from dicom_vsv_dosimetry import ClinicalDicomDosimetry
 from vsv_kernel_manager import VSVKernelManager
 from stage3_streamlit_ui import (
@@ -534,6 +535,7 @@ def main() -> None:
                 "2️⃣ Dosimetri Voxel 3D & DICOM (Tahap 3)",
                 "3️⃣ Optimasi SLSQP & MDP (Tahap 4)",
                 "4️⃣ Multi-Agent & Laporan MTB (Tahap 5)",
+                "5️⃣ Terapi Alfa & Tandem RLT",
             ]
         )
     
@@ -545,6 +547,8 @@ def main() -> None:
         render_tab_stage4()
     with tab4:
         render_tab_stage5()
+    with tab5:
+        render_tab_alpha_tandem()
 
 
 if __name__ == "__main__":
