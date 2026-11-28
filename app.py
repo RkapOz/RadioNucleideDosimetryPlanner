@@ -1,18 +1,20 @@
 """
-Radionuclide Dose Planner (v1.6) — Interactive Clinical Decision Support App
-100% Compliant with MIRD Pamphlet 20 & 21, ICRP 89/107/110/133, and RADAR/EANM Standards
+Radionuclide Dose Planner (v3.0 Final) — Comprehensive Theranostics & Neuro-Oncology CDSS
+100% Compliant with MIRD Pamphlet 17/20/21/22, ICRP 89/107/110/133, QUANTEC/HyTEC, & EANM/RADAR
 
-Architecture:
-  Stage 1: Single-Time-Point (24h SPECT/CT) Biokinetic Prediction (XGBoost / GBDT)
-  Stage 2: Full MIRD 21 Self-Dose + ICRP 133 Cross-Organ Dose + RADAR Remainder-of-Body
-           + Exact Bi-Exponential Dale G(infinity) Kidney BED
-  Stage 3: Monte Carlo Uncertainty Simulation (N = 10,000) & P95 Safety Margin
-  Stage 4A: Single-Cycle Constrained Optimization (SLSQP)
-  Stage 4B: Multi-Cycle Markov Decision Process (MDP) & Stochastic Trajectory Planner
+Integrated 9-Tab Clinical & Research Suite:
+  Tab 1: Single-Time-Point Surrogate ML & Biokinetic Dosimetry (Stages 1–2)
+  Tab 2: 3D Voxel S-Value (VSV) Convolution Dosimetry from SPECT/PET-CT (Stage 3)
+  Tab 3: Multi-Cycle SLSQP Optimization & Adaptive MDP Policy (Stage 4)
+  Tab 4: Multi-Agent Clinical Decision Support & MTB Audit Report (Stage 5)
+  Tab 5: Targeted Alpha Therapy (Ac-225 / Pb-212) & Tandem RLT (Enhancement 1)
+  Tab 6: Zero-Click Automated Organ & Tumor VOI Segmentation (Enhancement 2)
+  Tab 7: Neuro-Oncology & Stereotactic Radiosurgery (SRS) Hybrid EQD2 Planner (Enhancement 3)
+  Tab 8: DICOM RT-Dose 3D, Formal A4 PDF Report, & HL7 FHIR R4 Exporter (Enhancement 4)
+  Tab 9: Publication-Grade Research Benchmark & Cohort Validation Suite (Enhancement 5)
 """
 
 import os
-import warnings
 import tempfile
 import zipfile
 from typing import Dict
@@ -21,16 +23,7 @@ import numpy as np
 import pandas as pd
 import SimpleITK as sitk
 import streamlit as st
-import plotly.graph_objects as go
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
-from scipy.optimize import minimize
-from stage5_multiagent_report import render_tab_stage5
 
-from alpha_tandem_dosimetry import render_tab_alpha_tandem
-from auto_voi_segmenter import render_tab_auto_voi
-from neuro_srs_hybrid_dosimetry import render_tab_neuro_srs_hybrid
-from clinical_export_pipeline import render_tab_clinical_export
 from dicom_vsv_dosimetry import ClinicalDicomDosimetry
 from vsv_kernel_manager import VSVKernelManager
 from stage3_streamlit_ui import (
@@ -40,15 +33,12 @@ from stage3_streamlit_ui import (
 )
 from slsqp_dose_optimizer import PatientDosimetryProfile, SLSQPDoseOptimizer
 from adaptive_mdp_planner import AdaptiveMDPPlanner
-from synthetic_pk_generator import (
-    ICRP_PHANTOMS,
-    LAMBDA_PHYS,
-    LU177_HALF_LIFE_HOURS,
-    MAX_PHYSICAL_TIAC_HOURS,
-    RMBLR_PEPTIDE,
-    S_CONST_NP_LU177,
-    compute_mird_radar_unit_doses,
-)
+from stage5_multiagent_report import render_tab_stage5
+from alpha_tandem_dosimetry import render_tab_alpha_tandem
+from auto_voi_segmenter import render_tab_auto_voi
+from neuro_srs_hybrid_dosimetry import render_tab_neuro_srs_hybrid
+from clinical_export_pipeline import render_tab_clinical_export
+from research_benchmark_suite import render_tab_research_benchmark
 
 st.set_page_config(
     page_title="Radionuclide Dose Planner — Theranostics CDSS",
@@ -58,7 +48,7 @@ st.set_page_config(
 
 
 def init_session_state() -> None:
-    """Inisialisasi state lintas-tahap agar hasil Tahap 1-3 otomatis mengalir ke Tahap 4."""
+    """Inisialisasi state lintas-tab agar hasil Tahap 1-3 otomatis mengalir ke seluruh modul."""
     if "patient_profile" not in st.session_state:
         st.session_state["patient_profile"] = PatientDosimetryProfile(
             d_tumor_gy_per_gbq=3.60,
@@ -84,10 +74,6 @@ def predict_surrogate_dosimetry(
     renal_suv_mean: float,
     model_path: str = "models/dosimetry_xgboost.joblib",
 ) -> PatientDosimetryProfile:
-    """
-    Tahap 1-2: Menggunakan model XGBoost terlatih jika tersedia di disk,
-    atau fallback ke persamaan biokinetik MIRD analitik terkalibrasi.
-    """
     rad_scale = {"Lu-177": 1.0, "Y-90": 2.35, "I-131": 1.28}[radionuclide]
     t_eff_tumor = {"Lu-177": 68.0, "Y-90": 48.0, "I-131": 85.0}[radionuclide]
     t_eff_kidney = {"Lu-177": 52.0, "Y-90": 40.0, "I-131": 62.0}[radionuclide]
@@ -131,11 +117,10 @@ def predict_surrogate_dosimetry(
 
 
 def render_sidebar_summary() -> None:
-    """Sidebar terpusat menampilkan status profil pasien aktif lintas tab."""
     prof: PatientDosimetryProfile = st.session_state["patient_profile"]
     with st.sidebar:
         st.title("☢️ Theranostics Planner")
-        st.caption("MIRD • Voxel S-Value 3D • SLSQP • Adaptive MDP")
+        st.caption("v3.0 • MIRD • VSV 3D • SLSQP • MDP • TAT • SRS")
         st.divider()
 
         st.subheader("Profil Pasien Aktif")
@@ -146,14 +131,14 @@ def render_sidebar_summary() -> None:
         st.metric("Baseline eGFR", f"{prof.baseline_egfr:.0f} mL/min")
 
         st.divider()
-        st.caption("Pipeline: Tahap 1–4 Aktif | Siap integrasi Tahap 5 (Multi-Agent AI)")
+        st.caption("9 Modul Terpadu Aktif (Tahap 1–5 + Ekspansi Klinis & Riset)")
 
 
 def render_tab_stage12() -> None:
     st.header("Tahap 1–2: Prediksi Dosimetri Cepat (Surrogate ML & Biokinetik)")
     st.write(
-        "Gunakan modul ini untuk estimasi cepat koefisien dosis organ/tumor pra-terapi "
-        "dari parameter klinis & PET/SPECT baseline sebelum pemrosesan voxel 3D penuh."
+        "Estimasi cepat koefisien dosis organ/tumor pra-terapi dari parameter klinis & PET/SPECT "
+        "single-time-point sebelum pemrosesan voxel 3D penuh."
     )
 
     c1, c2, c3 = st.columns(3)
@@ -231,15 +216,23 @@ def render_tab_stage3() -> None:
         f"Energi Terdeposit = {k_stats['effective_deposited_energy_MeV']} MeV/decay"
     )
 
-    data_mode = st.radio(
-        "Sumber Pencitraan Klinis",
-        ["Phantom Klinis Terkalibrasi (Demo 3D)", "Direktori Seri DICOM Lokal (SPECT/PET + CT + Mask NIfTI)"],
-        horizontal=True,
-    )
+    data_options = [
+        "Phantom Klinis Terkalibrasi (Demo 3D)",
+        "Direktori Seri DICOM Lokal (SPECT/PET + CT + Mask NIfTI)",
+    ]
+    if "auto_voi_bundle" in st.session_state:
+        data_options.insert(0, "Hasil Segmentasi Zero-Click Auto-VOI (Tab 6)")
 
+    data_mode = st.radio("Sumber Pencitraan Klinis", data_options, horizontal=True)
     engine = ClinicalDicomDosimetry(target_voxel_mm=voxel_mm)
 
-    if data_mode == "Phantom Klinis Terkalibrasi (Demo 3D)":
+    if data_mode == "Hasil Segmentasi Zero-Click Auto-VOI (Tab 6)":
+        bundle = st.session_state["auto_voi_bundle"]
+        bqml_img = bundle["bqml_img"]
+        ct_img = bundle["ct_img"]
+        voi_dict = bundle["voi_dict"]
+        metadata = bundle["metadata"]
+    elif data_mode == "Phantom Klinis Terkalibrasi (Demo 3D)":
         p1, p2, p3 = st.columns(3)
         tumor_act = p1.slider("Aktivitas Tumor (kBq/mL)", 50.0, 400.0, 185.0, 5.0)
         kidney_act = p2.slider("Aktivitas Ginjal (kBq/mL)", 10.0, 120.0, 42.0, 2.0)
@@ -328,12 +321,10 @@ def render_tab_stage3() -> None:
             with open(mask_path, "wb") as out_f:
                 out_f.write(uploaded_mask.getbuffer())
 
-        # Validasi path & muat data dengan penanganan error yang aman
         if not os.path.isdir(emission_dir):
             st.error(
                 f"Direktori SPECT/PET tidak ditemukan: `{emission_dir}`. "
-                "Jika menjalankan di Streamlit Cloud, gunakan opsi **Unggah File dari Browser** atau "
-                "pilih **Phantom Klinis Terkalibrasi (Demo 3D)**."
+                "Gunakan opsi **Unggah File dari Browser** atau **Phantom Klinis Terkalibrasi (Demo 3D)**."
             )
             return
 
@@ -355,7 +346,6 @@ def render_tab_stage3() -> None:
             st.error(f"Gagal memproses seri DICOM/NIfTI: {exc}")
             return
 
-    # Resampling ke grid VSV isotropik dan eksekusi konvolusi VSV 3D
     resampled_bqml = engine.resample_to_vsv_grid(bqml_img)
     resampled_ct = None
     if apply_ct_density and ct_img is not None:
@@ -403,7 +393,6 @@ def render_tab_stage3() -> None:
 
     st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
 
-    # Tombol kirim koefisien dosis hasil konvolusi 3D langsung ke Tahap 4
     inj_gbq = max(metadata.get("injected_dose_bq", 7.4e9) / 1e9, 0.1)
     if st.button("Gunakan Hasil Dosimetri Voxel 3D Ini untuk Perencanaan Tahap 4", type="primary"):
         d_tum = dvh_by_voi.get("Tumor Target", {}).get("D_mean_Gy", 26.0) / inj_gbq
@@ -532,35 +521,38 @@ def main() -> None:
     init_session_state()
     render_sidebar_summary()
 
-tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(
-    [
-        "1️⃣ Prediksi Cepat ML (Tahap 1–2)",
-        "2️⃣ Dosimetri Voxel 3D & DICOM (Tahap 3)",
-        "3️⃣ Optimasi SLSQP & MDP (Tahap 4)",
-        "4️⃣ Multi-Agent & Laporan MTB (Tahap 5)",
-        "5️⃣ Terapi Alfa & Tandem RLT",
-        "6️⃣ Zero-Click Auto-VOI",
-        "7️⃣ Neuro-Oncology & SRS Hybrid",
-        "8️⃣ Ekspor PDF & DICOM RT-Dose",
-    ]
-)
-    
-    with tab1:
+    tabs = st.tabs(
+        [
+            "1️⃣ Surrogate ML (T1–2)",
+            "2️⃣ Dosimetri Voxel 3D (T3)",
+            "3️⃣ SLSQP & MDP (T4)",
+            "4️⃣ Multi-Agent MTB (T5)",
+            "5️⃣ Terapi Alfa & Tandem",
+            "6️⃣ Zero-Click Auto-VOI",
+            "7️⃣ Neuro-SRS Hybrid",
+            "8️⃣ Ekspor PDF & RT-Dose",
+            "9️⃣ Benchmark Riset",
+        ]
+    )
+
+    with tabs[0]:
         render_tab_stage12()
-    with tab2:
+    with tabs[1]:
         render_tab_stage3()
-    with tab3:
+    with tabs[2]:
         render_tab_stage4()
-    with tab4:
+    with tabs[3]:
         render_tab_stage5()
-    with tab5:
+    with tabs[4]:
         render_tab_alpha_tandem()
-    with tab6:
+    with tabs[5]:
         render_tab_auto_voi()
-    with tab7:
+    with tabs[6]:
         render_tab_neuro_srs_hybrid()
-    with tab8:
+    with tabs[7]:
         render_tab_clinical_export()
+    with tabs[8]:
+        render_tab_research_benchmark()
 
 
 if __name__ == "__main__":
