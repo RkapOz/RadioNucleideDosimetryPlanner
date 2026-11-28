@@ -535,7 +535,7 @@ def main() -> None:
                 "2️⃣ Dosimetri Voxel 3D & DICOM (Tahap 3)",
                 "3️⃣ Optimasi SLSQP & MDP (Tahap 4)",
                 "4️⃣ Multi-Agent & Laporan MTB (Tahap 5)",
-                "5️⃣ Terapi Alfa & Tandem RLT",
+              "5️⃣ Terapi Alfa & Tandem RLT",
             ]
         )
     
