@@ -30,6 +30,7 @@ from stage5_multiagent_report import render_tab_stage5
 from alpha_tandem_dosimetry import render_tab_alpha_tandem
 from auto_voi_segmenter import render_tab_auto_voi
 from neuro_srs_hybrid_dosimetry import render_tab_neuro_srs_hybrid
+from clinical_export_pipeline import render_tab_clinical_export
 from dicom_vsv_dosimetry import ClinicalDicomDosimetry
 from vsv_kernel_manager import VSVKernelManager
 from stage3_streamlit_ui import (
@@ -540,6 +541,7 @@ tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(
         "5️⃣ Terapi Alfa & Tandem RLT",
         "6️⃣ Zero-Click Auto-VOI",
         "7️⃣ Neuro-Oncology & SRS Hybrid",
+        "8️⃣ Ekspor PDF & DICOM RT-Dose",
     ]
 )
     
@@ -557,6 +559,8 @@ tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(
         render_tab_auto_voi()
     with tab7:
         render_tab_neuro_srs_hybrid()
+    with tab8:
+        render_tab_clinical_export()
 
 
 if __name__ == "__main__":
